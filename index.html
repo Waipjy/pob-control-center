@@ -1,0 +1,693 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>POB 智慧分流產線｜中控台模擬</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700;900&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#12100e; --panel:#1c1916; --panel2:#24201c; --line:#3a332c; --txt:#efe7dc; --mut:#a89a8b;
+  --acc:#f08a4b; --ok:#3ccf91; --qr:#f2c14e; --ng:#ef5b4a; --info:#5aa7ff; --wood:#d9b27c;
+}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--txt);font-family:"Noto Sans TC","Microsoft JhengHei",system-ui,sans-serif;font-size:14px}
+.mono{font-family:"JetBrains Mono",ui-monospace,monospace}
+header{display:flex;align-items:center;gap:14px;padding:10px 16px;background:#0c0a09;border-bottom:1px solid var(--line);position:sticky;top:0;z-index:10;flex-wrap:wrap}
+header h1{font-size:18px;margin:0;font-weight:900;letter-spacing:.5px}
+header h1 small{color:var(--acc);font-weight:700;margin-left:8px;font-size:13px}
+.status{padding:5px 12px;border-radius:999px;font-weight:700;font-size:13px}
+.st-run{background:#163d2e;color:var(--ok)} .st-pause{background:#3a3220;color:var(--qr)} .st-stop{background:#4a1d17;color:var(--ng);animation:blink 1s infinite}
+@keyframes blink{50%{opacity:.45}}
+.clock{font-size:20px;font-weight:700;color:var(--acc)}
+.spacer{flex:1}
+button{font-family:inherit;font-size:13px;font-weight:700;border:1px solid var(--line);background:var(--panel2);color:var(--txt);padding:7px 12px;border-radius:8px;cursor:pointer}
+button:hover{border-color:var(--acc)}
+button.on{background:var(--acc);color:#1a0f08;border-color:var(--acc)}
+button.ok{background:#17533c;border-color:#1f7a57} button.ng{background:#5a2018;border-color:#8a3226} button.warn{background:#4d3d12;border-color:#7a611c}
+button.estop{background:#c62f1f;border:2px solid #ff8a7a;color:#fff;border-radius:50%;width:58px;height:58px;font-size:12px;line-height:1.1;box-shadow:0 0 0 3px #3b0d08}
+button:disabled{opacity:.4;cursor:not-allowed}
+.grid{display:grid;grid-template-columns:minmax(0,1fr) 400px;gap:12px;padding:12px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:12px 14px}
+.card h2{margin:0 0 10px;font-size:15px;font-weight:900;display:flex;align-items:center;gap:8px}
+.card h2 .tag{font-size:11px;color:var(--mut);font-weight:500}
+.kpis{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:10px;padding:12px 12px 0}
+.kpi{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:10px 12px}
+.kpi .l{color:var(--mut);font-size:12px} .kpi .v{font-size:24px;font-weight:900;margin-top:2px} .kpi .s{color:var(--mut);font-size:11px}
+#map{width:100%;height:auto;display:block;border-radius:10px;background:#1a1714}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.queue{display:flex;flex-direction:column;gap:8px;max-height:300px;overflow:auto}
+.qi{display:flex;gap:10px;align-items:center;background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:8px;cursor:pointer}
+.qi.sel{border-color:var(--qr);box-shadow:0 0 0 1px var(--qr)}
+.qi .id{font-weight:900;font-size:16px} .qi .meta{color:var(--mut);font-size:12px}
+.qi .tm{margin-left:auto;font-weight:700}
+.empty{color:var(--mut);text-align:center;padding:18px 0}
+#snap{width:100%;border-radius:10px;background:#0d0c0b;display:block}
+.alarms{display:flex;flex-direction:column;gap:6px;max-height:190px;overflow:auto}
+.al{display:flex;gap:8px;align-items:center;padding:7px 10px;border-radius:8px;background:#3a1915;border-left:4px solid var(--ng)}
+.al.ack{background:var(--panel2);border-left-color:var(--mut);color:var(--mut)}
+.al .t{font-size:12px;color:var(--mut)} .al .m{flex:1}
+table{width:100%;border-collapse:collapse;font-size:12.5px}
+th,td{text-align:left;padding:5px 6px;border-bottom:1px solid var(--line)}
+th{color:var(--mut);font-weight:500;position:sticky;top:0;background:var(--panel)}
+.logwrap{max-height:250px;overflow:auto}
+.dot{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:6px;vertical-align:middle}
+.eq{display:grid;grid-template-columns:1fr auto auto;gap:6px 10px;align-items:center}
+.eq .n{font-weight:700} .bar{height:8px;background:#2c2621;border-radius:6px;overflow:hidden;width:90px}.bar i{display:block;height:100%;background:var(--ok)}
+label.sl{display:grid;grid-template-columns:120px 1fr 64px;gap:8px;align-items:center;margin:6px 0;color:var(--mut)}
+input[type=range]{width:100%;accent-color:var(--acc)}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+canvas.chart{width:100%;height:170px;display:block}
+.cmp{display:grid;grid-template-columns:1.3fr 1fr 1fr;gap:6px 10px;font-size:13px}
+.cmp .h{color:var(--mut);font-size:12px}
+.big{font-size:18px;font-weight:900}
+.banner{display:none;margin:12px 12px 0;padding:10px 14px;border-radius:10px;background:#5a1a12;border:1px solid #ef5b4a;font-weight:700}
+.banner.show{display:flex;gap:10px;align-items:center}
+.help{color:var(--mut);font-size:12px;line-height:1.6}
+tr.cand{cursor:pointer}tr.cand:hover{background:#2c2621}tr.csel{background:#3d3420;outline:1px solid var(--qr)}
+.vt td,.vt th{padding:4px 6px}.badge{display:inline-block;padding:2px 10px;border-radius:999px;font-weight:900;font-size:13px}
+kbd{background:#2c2621;border:1px solid var(--line);border-radius:4px;padding:0 5px;font-family:inherit}
+.toggle{display:flex;gap:8px;align-items:center;color:var(--mut);margin:6px 0}
+@media (max-width:1300px){.grid{grid-template-columns:1fr}.kpis{grid-template-columns:repeat(4,1fr)}}
+</style>
+</head>
+<body>
+<header>
+  <h1>POB 智慧分流產線｜中控台<small>Monitor Zone 模擬</small></h1>
+  <span id="lineStatus" class="status st-pause">待機</span>
+  <span class="clock mono" id="clock">08:00:00</span>
+  <div class="spacer"></div>
+  <div class="row">
+    <button id="btnRun" class="on">▶ 啟動</button>
+    <span style="color:var(--mut)">倍速</span>
+    <span id="speeds" class="row"></span>
+    <button id="btnReset">重置</button>
+  </div>
+  <button class="estop" id="btnEstop">緊急<br>停止</button>
+</header>
+<div class="banner" id="banner"><span>⛔</span><span id="bannerText"></span><span class="spacer"></span><button id="btnBannerAck">確認並排除</button></div>
+<div class="kpis" id="kpis"></div>
+<div class="grid">
+  <div style="display:flex;flex-direction:column;gap:12px;min-width:0">
+    <div class="card">
+      <h2>產線即時狀態 <span class="tag">點選設備查看詳情・板件標記 ✓形態與訂單一致 ?QR讀不到 ×形態不符</span></h2>
+      <canvas id="map" width="1160" height="560"></canvas>
+      <div class="row" style="margin-top:8px" id="legend"></div>
+    </div>
+    <div class="two">
+      <div class="card"><h2>每小時產量 <span class="tag">主線送組裝部（片／小時，滾動）</span></h2><canvas class="chart" id="chThr" width="560" height="170"></canvas></div>
+      <div class="card"><h2>出料區堆貨停留時間 <span class="tag">Q_Outfeed_Buffer（秒）</span></h2><canvas class="chart" id="chStay" width="560" height="170"></canvas></div>
+    </div>
+    <div class="two">
+      <div class="card">
+        <h2>設備狀態</h2>
+        <div class="eq" id="equip"></div>
+      </div>
+      <div class="card">
+        <h2>與傳統產線對照 <span class="tag">數據取自本組 FlexSim 模型（每 5 秒進料）</span></h2>
+        <div class="cmp" id="cmp"></div>
+        <p class="help" id="cmpLive" style="margin-top:10px;color:var(--txt)"></p><p class="help">傳統產線：人工逐片取板、掃碼、分類，每小時約可分類 282 片，低於進料速度，出料區堆貨停留時間持續上升。</p>
+      </div>
+    </div>
+    <div class="card">
+      <h2>事件紀錄 <span class="tag" id="logCount"></span><span class="spacer"></span>
+        <select id="logFilter" style="background:var(--panel2);color:var(--txt);border:1px solid var(--line);border-radius:6px;padding:4px">
+          <option value="">全部</option><option value="檢測">檢測</option><option value="複檢">複檢</option><option value="出貨">出貨</option><option value="警報">警報</option><option value="操作">操作</option>
+        </select>
+        <button id="btnCsv">匯出 CSV</button></h2>
+      <div class="logwrap"><table><thead><tr><th>時間</th><th>類別</th><th>板件</th><th>站點</th><th>內容</th></tr></thead><tbody id="log"></tbody></table></div>
+    </div>
+  </div>
+  <div style="display:flex;flex-direction:column;gap:12px;min-width:0">
+    <div class="card">
+      <h2>③ 視覺檢測站 <span class="tag">QR 訂單形態 vs 實測形態</span></h2>
+      <div id="vis"></div>
+    </div>
+    <div class="card">
+      <h2>⑦ 複檢手臂｜操作員控制 <span class="tag">QR 讀不到的板件</span></h2>
+      <canvas id="snap" width="740" height="330"></canvas>
+      <div id="snapInfo" style="margin:8px 0"></div>
+      <div class="row" style="margin-bottom:8px">
+        <button class="ok" id="btnRel" disabled>✓ 指定訂單並放行 <kbd>A</kbd></button>
+        <button class="ng" id="btnRej" disabled>× 剔除 <kbd>R</kbd></button>
+        <button class="warn" id="btnRescan" disabled>↻ 要求重拍 <kbd>S</kbd></button>
+      </div>
+      <div id="a2st" class="help" style="margin-bottom:8px"></div>
+      <div class="queue" id="queue"></div>
+    </div>
+    <div class="card">
+      <h2>警報 <span class="tag" id="alarmCount"></span></h2>
+      <div class="alarms" id="alarms"><div class="empty">目前無警報</div></div>
+    </div>
+    <div class="card">
+      <h2>模擬故障 <span class="tag">測試中控台的應變流程</span></h2>
+      <div class="row">
+        <button id="fCam">相機故障</button><button id="fArm1">分流手臂故障</button><button id="fJam">主線卡料</button><button id="fBin">廢料桶滿</button>
+      </div>
+    </div>
+    <div class="card">
+      <h2>產線參數</h2>
+      <label class="sl">進料間隔<input type="range" id="pInt" min="2" max="10" step="0.5" value="5"><span class="mono" id="vInt"></span></label>
+      <label class="sl">QR 讀取失敗率<input type="range" id="pQR" min="0" max="40" step="1" value="10"><span class="mono" id="vQR"></span></label>
+      <label class="sl">瑕疵率<input type="range" id="pDef" min="0" max="20" step="1" value="5"><span class="mono" id="vDef"></span></label>
+      <label class="sl">推車容量<input type="range" id="pCart" min="4" max="20" step="1" value="10"><span class="mono" id="vCart"></span></label>
+      <label class="sl">複檢等待提醒<input type="range" id="pTo" min="10" max="120" step="5" value="45"><span class="mono" id="vTo"></span></label>
+      <p class="help">快捷鍵：<kbd>空白鍵</kbd> 啟動／暫停　<kbd>1</kbd><kbd>2</kbd><kbd>3</kbd> 選候選訂單　<kbd>A</kbd> 放行　<kbd>R</kbd> 剔除　<kbd>S</kbd> 重拍　<kbd>E</kbd> 緊急停止</p>
+    </div>
+  </div>
+</div>
+<script>
+// ====================== 模擬引擎 ======================
+const $=id=>document.getElementById(id);
+const P={interval:5,qr:0.10,def:0.05,cartCap:10,timeout:45};
+const V=48;              // 輸送帶速度 px/模擬秒
+const GEO={
+  cnc:{x:40,y:100,w:120,h:90}, buf:{x:185,y:145},
+  c1:{x0:250,x1:570,y:145}, vis:{x:430}, a1:{x:625,y:145},
+  c2:{x0:690,x1:990,y:145}, cart:{x:1060,y:145},
+  hold:{x:690,y:330}, a2:{x:830,y:300}, rel:{x:830,y:145},
+  sc:{x:560,y0:215,y1:440}, bin1:{x:560,y:485}, bin2:{x:960,y:330},
+  fence:{x:225,y:70,w:900,h:470}
+};
+let S; // state
+function newState(){
+  return {t:0,running:false,estop:false,speed:1,nextId:1,nextArr:0.5,
+    boards:[],buffer:[],holdQ:[],cart:0,cartAway:0,carts:0,bin1:0,bin2:0,
+    a1:{st:'idle',tm:0,b:null,ang:Math.PI,tgt:Math.PI,r:55,tr:55,busy:0},
+    a2:{st:'idle',tm:0,b:null,ang:-Math.PI/2*0.2+Math.PI,tgt:Math.PI,r:60,tr:60,busy:0,task:null},
+    visBusy:0,flash:-9,
+    faults:{cam:false,arm1:false,jam:false,bin:false},
+    cnt:{arr:0,inspected:0,ok:0,qr:0,def:0,rel:0,rej:0,shipped:0,scrap:0,manual:0,rescan:0,right:0,wrong:0},selCand:null,lastVis:null,holdFullWarned:false,
+    outTimes:[],stayLog:[],stayHist:[],thrHist:[],lastSample:0,
+    log:[],alarms:[],sel:null,decTimes:[]};
+}
+S=newState();
+function rnd(){return Math.random()}
+const pad=i=>String(i).padStart(3,'0');
+// 訂單形態：[品名, 長W, 寬H, 厚T, 孔數, 封邊]
+const PARTS=[['側板',720,560,18,4,'四邊'],['層板',764,520,18,0,'前緣'],['門板',716,396,18,4,'四邊'],['背板',780,700,9,0,'無'],['抽屜面板',396,180,18,2,'四邊'],['頂板',800,560,18,6,'前緣'],['隔板',560,320,18,2,'前緣']];
+function orderNo(id){return `SO-1115-${String(200+Math.floor((id-1)/8)).padStart(4,'0')}`}
+function shapeDiffs(o,m){const d=[];if(Math.abs(o.W-m.W)>1||Math.abs(o.H-m.H)>1||o.T!==m.T)d.push('尺寸不符');if(o.holes!==m.holes)d.push('孔位數不符');if(o.edge!==m.edge||m.edgeBroken)d.push('封邊不符');if(m.chip)d.push('崩角');return d}
+function mkOrder(b){
+  const pi=Math.floor(rnd()*PARTS.length);const [part,W,H,T,holes,edge]=PARTS[pi];
+  b.order={no:orderNo(b.id),part,W,H,T,holes,edge};
+  b.trueDef=b.kind==='D'||(b.kind==='Q'&&rnd()<0.3);
+  const m={W,H,T,holes,edge,edgeBroken:false,chip:false};
+  if(b.trueDef){const r=Math.floor(rnd()*4);
+    if(r===0)m.W+=(rnd()<.5?-1:1)*(3+Math.round(rnd()*6));
+    else if(r===1&&holes>0)m.holes=holes-1;
+    else if(r===2&&edge!=='無')m.edgeBroken=true;
+    else m.chip=true;}
+  m.Wm=m.W+(rnd()-.5)*0.6;m.Hm=m.H+(rnd()-.5)*0.6;
+  b.meas=m;b.diffs=shapeDiffs(b.order,m);
+  if(b.kind==='Q'){
+    const no2=orderNo(b.id+8+Math.floor(rnd()*16)), no3=orderNo(b.id+32+Math.floor(rnd()*16));
+    const d1={...b.order,no:no2,W:W+(rnd()<.5?-1:1)*[32,40,50][Math.floor(rnd()*3)]};
+    let qi=(pi+1+Math.floor(rnd()*(PARTS.length-1)))%PARTS.length;const q=PARTS[qi];
+    const d2={no:no3,part:q[0],W:q[1],H:q[2],T:q[3],holes:q[4],edge:q[5]};
+    b.cands=[{...b.order,true:true},d1,d2].sort(()=>rnd()-.5);
+  }
+}
+function fmtT(t){const s=Math.floor(t)+8*3600;const h=Math.floor(s/3600)%24,m=Math.floor(s/60)%60,ss=s%60;return `${String(h).padStart(2,'0')}:${String(m).padStart(2,'0')}:${String(ss).padStart(2,'0')}`}
+function log(cat,id,st,msg){S.log.unshift({t:S.t,cat,id:id?`#${String(id).padStart(3,'0')}`:'',st,msg});if(S.log.length>800)S.log.pop();logDirty=true}
+function alarm(key,msg){if(S.alarms.find(a=>a.key===key&&!a.ack))return;S.alarms.unshift({key,msg,t:S.t,ack:false});log('警報','', '',msg);alarmDirty=true}
+function lineStopped(){return S.estop||!S.running}
+function haltReason(){
+  if(S.estop)return '緊急停止中';
+  if(S.faults.cam)return '相機故障：視覺檢測站停止';
+  if(S.faults.arm1)return '分流手臂故障：分流停止';
+  if(S.faults.jam)return '主線卡料：主線輸送帶停止';
+  if(S.faults.bin)return '廢料桶已滿：請清空';
+  return '';
+}
+function spaceFree(list,x,gap){return !list.some(b=>Math.abs(b.x-x)<gap)}
+function step(dt){
+  S.t+=dt;
+  // 進料：裁板機每 interval 秒出料到出料區
+  if(S.t>=S.nextArr){
+    S.nextArr+=P.interval;
+    const r=rnd(); const kind=r<P.def?'D':(r<P.def+P.qr?'Q':'O');
+    const b={id:S.nextId++,kind,seen:false,stage:'buf',x:GEO.buf.x,y:GEO.buf.y,tBuf:S.t};mkOrder(b);
+    S.boards.push(b);S.buffer.push(b);S.cnt.arr++;
+  }
+  // 推料到輸送帶 1
+  const c1=S.boards.filter(b=>b.stage==='c1');
+  if(S.buffer.length && spaceFree(c1,GEO.c1.x0,62)){
+    const b=S.buffer.shift();b.stage='c1';b.x=GEO.c1.x0;b.y=GEO.c1.y;
+    const stay=S.t-b.tBuf;S.stayLog.push([S.t,stay]);
+  }
+  // 輸送帶 1 + 視覺檢測
+  const c1s=S.boards.filter(b=>b.stage==='c1').sort((a,b)=>b.x-a.x);
+  let lead=null;
+  for(const b of c1s){
+    let lim=GEO.c1.x1; if(lead)lim=Math.min(lim,lead.x-60);
+    if(!b.seen){lim=Math.min(lim,GEO.vis.x);}
+    if(!S.faults.cam || b.seen) b.x=Math.min(b.x+V*dt,lim);
+    if(!b.seen && b.x>=GEO.vis.x-0.01 && !S.faults.cam){
+      b.scan=(b.scan||0)+dt;
+      if(b.scan>=1.0){b.seen=true;S.flash=S.t;S.cnt.inspected++;
+        S.lastVis=b;visDirty=true;const o=b.order;
+        log('檢測',b.id,'③視覺檢測站',b.kind==='Q'?'QR 無法解碼，取不到訂單形態 → 送⑥複檢':`QR：${o.no} ${o.part}｜形態比對：${b.diffs.length?b.diffs.join('、'):'與訂單一致'} → ${b.kind==='D'?'瑕疵':'合格'}`);
+        if(b.kind==='D')S.cnt.def++; if(b.kind==='Q')S.cnt.qr++;}
+    }
+    lead=b;
+  }
+  // 分流手臂
+  const A=S.a1;
+  if(!S.faults.arm1){
+    if(A.st==='idle'){
+      const h=c1s.find(b=>b.seen && b.x>=GEO.c1.x1-0.5);
+      if(h){
+        let ok=true;
+        if(h.kind==='O')ok=spaceFree(S.boards.filter(b=>b.stage==='c2'),GEO.c2.x0,60);
+        if(h.kind==='Q')ok=S.holdQ.length<6;
+        if(h.kind==='D')ok=!S.faults.bin;
+        if(ok){A.st='pick';A.tm=0.5;A.b=h;h.stage='a1';A.tgt=Math.PI;A.tr=55;}
+      }
+    }else{
+      A.tm-=dt;A.busy+=dt;
+      if(A.tm<=0){
+        if(A.st==='pick'){A.st='move';A.tm=1.1;const k=A.b.kind;A.tgt=k==='O'?0:(k==='Q'?Math.PI*0.5:Math.PI*0.62);A.tr=k==='O'?65:(k==='Q'?190:95);}
+        else if(A.st==='move'){A.st='place';A.tm=0.3;}
+        else if(A.st==='place'){
+          const b=A.b,k=b.kind;
+          if(k==='O'){b.stage='c2';b.x=GEO.c2.x0;b.y=GEO.c2.y;}
+          else if(k==='Q'){b.stage='hold';b.tHold=S.t;S.holdQ.push(b);if(!S.sel)S.sel=b.id;log('複檢',b.id,'⑥複檢暫存台','QR 讀不到，等待操作員判定');queueDirty=true;}
+          else{b.stage='sc';b.x=GEO.sc.x;b.y=GEO.sc.y0;}
+          A.b=null;A.st='ret';A.tm=0.8;A.tgt=Math.PI;A.tr=55;
+        }else if(A.st==='ret'){A.st='idle';}
+      }
+    }
+  }
+  A.ang+=angd(A.ang,A.tgt)*Math.min(1,dt*6); A.r+=(A.tr-A.r)*Math.min(1,dt*6);
+  if(A.b){const p=armTip(GEO.a1,A);A.b.x=p.x;A.b.y=p.y;}
+  // 複檢：等待提醒（判定一律由操作員進行）
+  for(const b of S.holdQ){ if(!b.decided&&!b.warned&&S.t-b.tHold>=P.timeout){b.warned=true;alarm('wait'+b.id,`⑥ 板件 #${pad(b.id)} 已等待超過 ${P.timeout} 秒，請操作員判定`);} }
+  if(S.holdQ.length>=6&&!S.holdFullWarned){S.holdFullWarned=true;alarm('holdfull','⑥ 複檢暫存台已滿：QR 失敗件無法放入，主線將開始回堵');}
+  if(S.holdQ.length<5)S.holdFullWarned=false;
+  // 複檢手臂
+  const B=S.a2;
+  if(B.st==='idle'){
+    const tk=S.holdQ.find(b=>b.decided);
+    if(tk){
+      const relOK=!tk.rel || spaceFree(S.boards.filter(b=>b.stage==='c2'),GEO.rel.x,60);
+      if(relOK){B.task=tk;B.st='reach';B.tm=0.7;setTgt2(B,GEO.hold);}
+    }
+  }else{
+    B.tm-=dt;B.busy+=dt;
+    if(B.tm<=0){
+      if(B.st==='reach'){B.st='grab';B.tm=0.3;}
+      else if(B.st==='grab'){B.b=B.task;B.b.stage='a2';S.holdQ=S.holdQ.filter(x=>x!==B.b);queueDirty=true;B.st='move';B.tm=1.0;setTgt2(B,B.b.rel?GEO.rel:GEO.bin2);}
+      else if(B.st==='move'){B.st='place';B.tm=0.3;}
+      else if(B.st==='place'){
+        const b=B.b;
+        if(b.rel){b.stage='c2';b.x=GEO.rel.x;b.y=GEO.c2.y;b.kind='R';}
+        else{b.stage='done';S.bin2++;S.cnt.scrap++;out(b,'剔除箱');}
+        B.b=null;B.st='ret';B.tm=0.8;B.tgt=Math.PI*0.95;B.tr=60;
+      }else if(B.st==='ret'){B.st='idle';}
+    }
+  }
+  B.ang+=angd(B.ang,B.tgt)*Math.min(1,dt*6); B.r+=(B.tr-B.r)*Math.min(1,dt*6);
+  if(B.b){const p=armTip(GEO.a2,B);B.b.x=p.x;B.b.y=p.y;}
+  // 主線輸送帶 → 推車
+  if(S.cartAway>0){S.cartAway-=dt;if(S.cartAway<=0){S.cart=0;log('出貨','','⑧裝車','空推車就位');}}
+  const c2s=S.boards.filter(b=>b.stage==='c2').sort((a,b)=>b.x-a.x);lead=null;
+  for(const b of c2s){
+    let lim=GEO.c2.x1; if(lead)lim=Math.min(lim,lead.x-60);
+    if(!S.faults.jam) b.x=Math.min(b.x+V*dt,lim);
+    if(b.x>=GEO.c2.x1-0.5 && S.cartAway<=0){
+      b.stage='done';S.cart++;S.cnt.shipped++;S.outTimes.push(S.t);out(b,'⑧裝車');if(b.wrong)log('警報',b.id,'組裝部回報',`板件形態與指定訂單 ${b.assigned.no} 不符，退回重做`);
+      if(S.cart>=P.cartCap){S.carts++;S.cartAway=12;log('出貨','','⑧裝車',`推車 #${S.carts} 已滿（${P.cartCap} 片），送往組裝部`);}
+    }
+    lead=b;
+  }
+  // 廢料輸送帶
+  for(const b of S.boards.filter(b=>b.stage==='sc')){
+    b.y=Math.min(b.y+V*dt,GEO.sc.y1);
+    if(b.y>=GEO.sc.y1){b.stage='done';S.bin1++;S.cnt.scrap++;out(b,'⑨廢料桶');
+      if(S.bin1>=40&&!S.faults.bin){S.faults.bin=true;alarm('bin','⑨廢料桶已滿，分流手臂暫停送廢料');}}
+  }
+  // 取樣
+  if(S.t-S.lastSample>=60){S.lastSample=S.t;
+    const hr=S.outTimes.filter(x=>x>S.t-3600).length*(3600/Math.min(3600,S.t));
+    S.thrHist.push([S.t,hr]);
+    const w=S.stayLog.filter(x=>x[0]>S.t-300).map(x=>x[1]);
+    const curStay=S.buffer.length?S.t-S.buffer[0].tBuf:0;
+    S.stayHist.push([S.t,Math.max(curStay,w.length?w.reduce((a,b)=>a+b,0)/w.length:0)]);
+    if(S.thrHist.length>240){S.thrHist.shift();S.stayHist.shift();}
+  }
+  S.boards=S.boards.filter(b=>b.stage!=='done');
+}
+function out(b,where){log('出貨',b.id,where,where==='⑧裝車'?'送上推車，前往組裝部':'剔除至'+where)}
+function angd(a,b){return((b-a+Math.PI*3)%(Math.PI*2))-Math.PI}
+function armTip(base,A){return{x:base.x+Math.cos(A.ang)*A.r,y:base.y+Math.sin(A.ang)*A.r}}
+function setTgt2(B,p){const dx=p.x-GEO.a2.x,dy=p.y-GEO.a2.y;B.tgt=Math.atan2(dy,dx);B.tr=Math.hypot(dx,dy);}
+function decide(id,rel,ci){
+  const b=S.holdQ.find(x=>x.id===id); if(!b||b.decided)return;
+  if(rel&&(ci==null||!b.cands[ci]))return;
+  b.decided=true;b.rel=rel;b.tDec=S.t;S.decTimes.push(S.t-b.tHold);S.cnt.manual++;
+  let correct;
+  if(rel){S.cnt.rel++;b.assigned=b.cands[ci];correct=!!b.assigned.true&&!b.trueDef;b.wrong=!correct;}
+  else{S.cnt.rej++;correct=b.trueDef;}
+  if(correct)S.cnt.right++;else S.cnt.wrong++;
+  log('複檢',b.id,'⑩中控室',rel?`操作員指定訂單 ${b.assigned.no}（${b.assigned.part}），指令⑦手臂放回主線`:'操作員判定剔除，指令⑦手臂移至剔除箱');
+  const al=S.alarms.find(x=>x.key==='wait'+id&&!x.ack);if(al){al.ack=true;alarmDirty=true}
+  const nx=S.holdQ.find(x=>!x.decided); S.sel=nx?nx.id:null; S.selCand=null; queueDirty=true; snapKey='';
+}
+function rescan(id){
+  const b=S.holdQ.find(x=>x.id===id); if(!b||b.decided||b.qrOK)return;
+  S.cnt.rescan++;
+  if(rnd()<0.5){b.qrOK=true;b.cands=b.cands.filter(c=>c.true);S.selCand=null;log('複檢',b.id,'⑩中控室',`重拍成功：QR 解碼為 ${b.order.no}，請操作員確認形態`);}
+  else{b.retry=(b.retry||0)+1;log('複檢',b.id,'⑩中控室','重拍後仍無法讀取 QR，請以形態比對判定');}
+  snapKey='';queueDirty=true;
+}
+// ====================== 繪圖：產線地圖 ======================
+const cv=$('map'),cx=cv.getContext('2d');
+function rr(c,x,y,w,h,r){c.beginPath();c.moveTo(x+r,y);c.arcTo(x+w,y,x+w,y+h,r);c.arcTo(x+w,y+h,x,y+h,r);c.arcTo(x,y+h,x,y,r);c.arcTo(x,y,x+w,y,r);c.closePath()}
+function lamp(x,y,st){const col=st==='run'?'#3ccf91':st==='idle'?'#f2c14e':st==='fault'?'#ef5b4a':'#6b6158';cx.beginPath();cx.arc(x,y,7,0,7);cx.fillStyle=col;cx.fill();if(st==='fault'&&Math.floor(perfT*3)%2){cx.beginPath();cx.arc(x,y,12,0,7);cx.strokeStyle='#ef5b4a';cx.lineWidth=2;cx.stroke()}}
+function label(t,x,y,size=14,col='#efe7dc',align='center',w=700){cx.font=`${w} ${size}px "Noto Sans TC","Microsoft JhengHei",sans-serif`;cx.fillStyle=col;cx.textAlign=align;cx.textBaseline='middle';cx.fillText(t,x,y)}
+function conveyor(x0,y0,x1,y1,moving){
+  const vert=x0===x1; const w=40;
+  cx.fillStyle='#3a3530'; if(vert) rr(cx,x0-w/2,y0,w,y1-y0,6); else rr(cx,x0,y0-w/2,x1-x0,w,6); cx.fill();
+  cx.save(); if(vert) rr(cx,x0-w/2+4,y0+2,w-8,y1-y0-4,4); else rr(cx,x0+2,y0-w/2+4,x1-x0-4,w-8,4); cx.clip();
+  cx.strokeStyle='#4f4842';cx.lineWidth=3; const off=moving?(S.t*V)%22:0;
+  if(vert) for(let y=y0-22+off;y<y1;y+=22){cx.beginPath();cx.moveTo(x0-w/2,y);cx.lineTo(x0+w/2,y);cx.stroke()}
+  else for(let x=x0-22+off;x<x1;x+=22){cx.beginPath();cx.moveTo(x,y0-w/2);cx.lineTo(x,y0+w/2);cx.stroke()}
+  cx.restore();
+  cx.strokeStyle='#d9a21b';cx.lineWidth=2; if(vert){cx.beginPath();cx.moveTo(x0-w/2,y0);cx.lineTo(x0-w/2,y1);cx.moveTo(x0+w/2,y0);cx.lineTo(x0+w/2,y1);cx.stroke()} else {cx.beginPath();cx.moveTo(x0,y0-w/2);cx.lineTo(x1,y0-w/2);cx.moveTo(x0,y0+w/2);cx.lineTo(x1,y0+w/2);cx.stroke()}
+}
+function board(b,ang=0){
+  cx.save();cx.translate(b.x,b.y);cx.rotate(ang);
+  cx.fillStyle=b.kind==='D'&&b.seen?'#b88a52':'#d9b27c';rr(cx,-17,-11,34,22,3);cx.fill();cx.strokeStyle='#2b1710';cx.lineWidth=1.5;cx.stroke();
+  cx.strokeStyle='#b88a52';cx.beginPath();cx.moveTo(-10,-3);cx.lineTo(10,-3);cx.moveTo(-10,4);cx.lineTo(5,4);cx.stroke();
+  cx.restore();
+  if(b.seen||b.kind==='R'){const k=b.kind==='R'?'O':b.kind;const col={O:'#3ccf91',Q:'#f2c14e',D:'#ef5b4a'}[k];const s={O:'✓',Q:'?',D:'×'}[k];
+    cx.beginPath();cx.arc(b.x+16,b.y-11,8,0,7);cx.fillStyle=col;cx.fill();cx.strokeStyle='#fff';cx.lineWidth=1.5;cx.stroke();label(s,b.x+16,b.y-11,11,'#fff')}
+  if(S.sel===b.id&&b.stage==='hold'){cx.strokeStyle='#f2c14e';cx.lineWidth=2;cx.strokeRect(b.x-21,b.y-15,42,30)}
+}
+function drawArm(base,A,col,name,st){
+  cx.beginPath();cx.arc(base.x,base.y,24,0,7);cx.fillStyle='#2b2622';cx.fill();
+  const tip=armTip(base,A); const L=Math.max(A.r,20);
+  const mx=base.x+Math.cos(A.ang-0.5*Math.min(1,90/L))*L*0.55, my=base.y+Math.sin(A.ang-0.5*Math.min(1,90/L))*L*0.55;
+  cx.lineCap='round';cx.strokeStyle='#1a1512';cx.lineWidth=16;cx.beginPath();cx.moveTo(base.x,base.y);cx.lineTo(mx,my);cx.lineTo(tip.x,tip.y);cx.stroke();
+  cx.strokeStyle=col;cx.lineWidth=11;cx.stroke();
+  cx.fillStyle='#efe7dc';cx.beginPath();cx.arc(base.x,base.y,7,0,7);cx.fill();cx.beginPath();cx.arc(mx,my,5,0,7);cx.fill();
+  cx.fillStyle='#1a1512';cx.fillRect(tip.x-6,tip.y-6,12,12);
+}
+let perfT=0, hover=null;
+const HIT=[];
+function drawMap(){
+  const W=cv.width,H=cv.height; cx.clearRect(0,0,W,H);
+  cx.fillStyle='#1a1714';cx.fillRect(0,0,W,H);
+  // floor grid
+  cx.strokeStyle='#221e1a';cx.lineWidth=1;for(let x=0;x<W;x+=40){cx.beginPath();cx.moveTo(x,0);cx.lineTo(x,H);cx.stroke()}for(let y=0;y<H;y+=40){cx.beginPath();cx.moveTo(0,y);cx.lineTo(W,y);cx.stroke()}
+  // fence
+  const F=GEO.fence; cx.setLineDash([10,7]);cx.strokeStyle='#ef5b4a';cx.lineWidth=2;cx.strokeRect(F.x,F.y,F.w,F.h);cx.setLineDash([]);
+  label('安全圍籬內：全自動，人員不進入',F.x+10,F.y+F.h-14,12,'#ef5b4a','left');
+  const moving=S.running&&!S.estop;
+  const run=(fault,busy)=>S.estop?'stop':fault?'fault':(!S.running?'stop':busy?'run':'idle');
+  HIT.length=0;
+  // CNC
+  const C=GEO.cnc; rr(cx,C.x,C.y,C.w,C.h,10);cx.fillStyle='#4a4540';cx.fill();
+  const gx=C.x+15+(moving?(Math.sin(S.t*2)*0.5+0.5):0.5)*(C.w-30); cx.fillStyle='#a9461a';cx.fillRect(gx-5,C.y,10,C.h);
+  label('CNC 裁板機',C.x+C.w/2,C.y+C.h+16,13,'#a89a8b'); lamp(C.x+C.w-12,C.y+12,run(false,true));
+  HIT.push({k:'cnc',x:C.x,y:C.y,w:C.w,h:C.h});
+  // buffer
+  const bx=GEO.buf.x,by=GEO.buf.y; rr(cx,bx-32,by-34,64,68,8);cx.fillStyle='#3a3530';cx.fill();
+  const n=S.buffer.length; for(let i=0;i<Math.min(n,14);i++){cx.fillStyle=i%2?'#c9a06a':'#d9b27c';rr(cx,bx-20+((i*7)%5-2),by+14-i*4,40,18,2);cx.fill();cx.strokeStyle='#2b1710';cx.lineWidth=1;cx.stroke()}
+  label(`① 出料區 ${n} 片`,bx,by+50,13,n>3?'#ef5b4a':'#efe7dc'); HIT.push({k:'buf',x:bx-35,y:by-35,w:70,h:90});
+  // conveyors
+  conveyor(GEO.c1.x0,GEO.c1.y,GEO.c1.x1,GEO.c1.y,moving&&!S.faults.cam);
+  label('② 運輸定位',(GEO.c1.x0+GEO.c1.x1)/2-40,GEO.c1.y+38,13,'#a89a8b');
+  conveyor(GEO.c2.x0,GEO.c2.y,GEO.c2.x1,GEO.c2.y,moving&&!S.faults.jam);
+  label('⑤ 主線輸送帶',(GEO.c2.x0+GEO.c2.x1)/2,GEO.c2.y+38,13,'#a89a8b');
+  conveyor(GEO.sc.x,GEO.sc.y0,GEO.sc.x,GEO.sc.y1,moving);
+  label('廢料輸送帶',GEO.sc.x-30,(GEO.sc.y0+GEO.sc.y1)/2,12,'#a89a8b','right');
+  HIT.push({k:'c1',x:GEO.c1.x0,y:GEO.c1.y-22,w:GEO.c1.x1-GEO.c1.x0,h:44},{k:'c2',x:GEO.c2.x0,y:GEO.c2.y-22,w:GEO.c2.x1-GEO.c2.x0,h:44});
+  // vision station
+  const vx=GEO.vis.x,vy=GEO.c1.y;
+  if(S.t-S.flash<0.4&&!S.faults.cam){cx.fillStyle=`rgba(60,207,145,${0.5*(1-(S.t-S.flash)/0.4)})`;cx.fillRect(vx-30,vy-24,60,48)}
+  cx.fillStyle='#2b2622';cx.fillRect(vx-4,vy-36,8,72);rr(cx,vx-16,vy-14,32,28,6);cx.fillStyle=S.faults.cam?'#5a2018':'#2f3a34';cx.fill();
+  cx.beginPath();cx.arc(vx,vy,7,0,7);cx.fillStyle=S.faults.cam?'#ef5b4a':'#5dcaa5';cx.fill();
+  label('③ 視覺檢測（QR＋形態比對）',vx,vy-50,13); lamp(vx+24,vy-36,run(S.faults.cam,S.boards.some(b=>b.stage==='c1'&&Math.abs(b.x-vx)<1&&!b.seen)));
+  HIT.push({k:'vis',x:vx-30,y:vy-60,w:60,h:100});
+  // hold table, bins, cart
+  const hx=GEO.hold.x,hy=GEO.hold.y; rr(cx,hx-60,hy-34,120,68,8);cx.fillStyle='#3d3420';cx.fill();cx.strokeStyle='#f2c14e';cx.lineWidth=2;cx.stroke();
+  S.holdQ.forEach((b,i)=>{b.x=hx-36+(i%3)*36;b.y=hy-14+Math.floor(i/3)*28;});
+  label(`⑥ 複檢暫存台 ${S.holdQ.length}/6`,hx,hy+50,13,S.holdQ.length>=5?'#f2c14e':'#efe7dc'); HIT.push({k:'hold',x:hx-60,y:hy-34,w:120,h:68});
+  const b1=GEO.bin1; rr(cx,b1.x-30,b1.y-26,60,52,8);cx.fillStyle=S.faults.bin?'#7a2a20':'#5a2018';cx.fill();
+  label(`⑨ 廢料桶 ${S.bin1}/40`,b1.x+40,b1.y,13,S.faults.bin?'#ef5b4a':'#efe7dc','left'); HIT.push({k:'bin1',x:b1.x-30,y:b1.y-26,w:60,h:52});
+  const b2=GEO.bin2; rr(cx,b2.x-28,b2.y-24,56,48,8);cx.fillStyle='#5a2018';cx.fill(); label(`剔除箱 ${S.bin2}`,b2.x,b2.y+40,12,'#a89a8b');
+  const ct=GEO.cart; const away=S.cartAway>0; const cxo=away?(1-S.cartAway/12)*80:0;
+  rr(cx,ct.x-36+cxo,ct.y-30,72,60,8);cx.fillStyle=away?'#2c2621':'#4a4540';cx.fill();
+  cx.fillStyle='#3ccf91';cx.fillRect(ct.x-30+cxo,ct.y+20,60*Math.min(1,S.cart/P.cartCap),5);
+  label(away?'送往組裝部…':`⑧ 裝車 ${S.cart}/${P.cartCap}`,ct.x,ct.y-44,13); label('→ 組裝部',ct.x+10,ct.y+48,12,'#a89a8b');
+  HIT.push({k:'cart',x:ct.x-40,y:ct.y-34,w:80,h:68});
+  // arms
+  drawArm(GEO.a1,S.a1,S.faults.arm1?'#7a3a30':'#e8692a','④',S.a1.st);
+  label('④ 分流手臂',GEO.a1.x,GEO.a1.y-52,13); lamp(GEO.a1.x+30,GEO.a1.y-34,run(S.faults.arm1,S.a1.st!=='idle'));
+  HIT.push({k:'a1',x:GEO.a1.x-30,y:GEO.a1.y-30,w:60,h:60});
+  drawArm(GEO.a2,S.a2,'#f08a4b','⑦',S.a2.st);
+  label('⑦ 複檢手臂（操作員遙控）',GEO.a2.x+10,GEO.a2.y+44,13); lamp(GEO.a2.x+32,GEO.a2.y-24,run(false,S.a2.st!=='idle'));
+  HIT.push({k:'a2',x:GEO.a2.x-30,y:GEO.a2.y-30,w:60,h:60});
+  // boards
+  for(const b of S.boards){ if(b.stage!=='buf') board(b); }
+  // data link to control room
+  cx.setLineDash([4,6]);cx.strokeStyle='rgba(90,167,255,.5)';cx.lineWidth=2;cx.beginPath();cx.moveTo(vx,vy-36);cx.lineTo(vx,30);cx.lineTo(1140,30);cx.stroke();cx.setLineDash([]);
+  label('資料即時上傳 → ⑩ 中控室',1140,18,12,'#5aa7ff','right');
+  // halted overlay
+  const why=haltReason();
+  if(why||!S.running){cx.fillStyle='rgba(0,0,0,.35)';cx.fillRect(0,0,W,H);label(why||'產線待機中，按「啟動」開始模擬',W/2,H/2,26,why?'#ef5b4a':'#efe7dc');}
+  if(hover){cx.strokeStyle='#f08a4b';cx.lineWidth=2;cx.strokeRect(hover.x-4,hover.y-4,hover.w+8,hover.h+8)}
+}
+// 點選設備
+const EQINFO={
+ cnc:()=>`CNC 裁板機：每 ${P.interval} 秒出料一片（${Math.round(3600/P.interval)} 片／小時）。累計出料 ${S.cnt.arr} 片。`,
+ buf:()=>`① 出料堆料區：目前 ${S.buffer.length} 片，${S.buffer.length?'最久已停留 '+Math.round(S.t-S.buffer[0].tBuf)+' 秒':'無堆貨'}。`,
+ c1:()=>`② 運輸定位輸送帶：上有 ${S.boards.filter(b=>b.stage==='c1').length} 片。`,
+ vis:()=>`③ 視覺檢測站：掃 QR 取得訂單應有形態，與實測形態比對。已檢測 ${S.cnt.inspected} 片；一致 ${S.cnt.inspected-S.cnt.qr-S.cnt.def}、形態不符 ${S.cnt.def}、QR 讀不到 ${S.cnt.qr}。${S.faults.cam?'【故障中】':''}`,
+ a1:()=>`④ 分流手臂：狀態 ${S.a1.st}，稼動率 ${pct(S.a1.busy/Math.max(1,S.t))}。${S.faults.arm1?'【故障中】':''}`,
+ c2:()=>`⑤ 主線輸送帶：上有 ${S.boards.filter(b=>b.stage==='c2').length} 片。${S.faults.jam?'【卡料】':''}`,
+ hold:()=>`⑥ 複檢暫存台：${S.holdQ.length}/6 片待處理。`,
+ a2:()=>`⑦ 複檢手臂（操作員遙控）：${S.a2.st==='idle'?'待命':'執行指令中'}，操作員已判定 ${S.cnt.manual} 片，稼動率 ${pct(S.a2.busy/Math.max(1,S.t))}。`,
+ cart:()=>`⑧ 裝車：目前 ${S.cart}/${P.cartCap}，已送出推車 ${S.carts} 台，合計出貨 ${S.cnt.shipped} 片。`,
+ bin1:()=>`⑨ 廢料桶：${S.bin1}/40。${S.faults.bin?'【已滿，請清空】':''}`
+};
+let infoMsg='';
+function mapPos(e){const r=cv.getBoundingClientRect();return{x:(e.clientX-r.left)*cv.width/r.width,y:(e.clientY-r.top)*cv.height/r.height}}
+cv.addEventListener('mousemove',e=>{const p=mapPos(e);hover=HIT.find(h=>p.x>=h.x&&p.x<=h.x+h.w&&p.y>=h.y&&p.y<=h.y+h.h)||null;cv.style.cursor=hover?'pointer':'default'});
+cv.addEventListener('click',e=>{if(hover){infoMsg=hover.k;renderLegend();}});
+function renderLegend(){
+  const t=infoMsg&&EQINFO[infoMsg]?EQINFO[infoMsg]():'點選地圖上的設備可查看即時資訊。';
+  $('legend').innerHTML=`<span class="dot" style="background:#3ccf91"></span>運轉 <span class="dot" style="background:#f2c14e;margin-left:10px"></span>待機 <span class="dot" style="background:#ef5b4a;margin-left:10px"></span>故障 <span style="margin-left:16px;color:#efe7dc">${t}</span>`;
+}
+// ====================== 複檢快照 ======================
+const sc=$('snap'),sx=sc.getContext('2d');
+let snapKey='';
+function drawSnap(){
+  sx.fillStyle='#0d0c0b';sx.fillRect(0,0,sc.width,sc.height);
+  const B=S.a2,pend=S.holdQ.filter(x=>x.decided&&x.stage==='hold').length;
+  $('a2st').innerHTML=`⑦ 手臂狀態：${B.st==='idle'?'<b style="color:var(--qr)">待命，等待操作員指令</b>':`<b style="color:var(--ok)">執行中：#${pad(B.task.id)} → ${B.task.rel?'主線（'+B.task.assigned.no+'）':'剔除箱'}</b>`}${pend?`｜排隊指令 ${pend} 筆`:''}`;
+  const b=S.holdQ.find(x=>x.id===S.sel);
+  const key=b?`${b.id}|${b.decided}|${b.qrOK}|${b.retry}|${S.selCand}`:'none';
+  if(!b){sx.fillStyle='#a89a8b';sx.font='700 18px "Noto Sans TC",sans-serif';sx.textAlign='center';sx.fillText('沒有待判定的板件',sc.width/2,sc.height/2);
+    if(snapKey!==key){snapKey=key;$('snapInfo').innerHTML='<div class="help">QR 讀不到的板件會出現在這裡。操作員比對實測形態與候選訂單，再指揮⑦手臂放回主線或剔除。</div>';}
+    ['btnRel','btnRej','btnRescan'].forEach(i=>$(i).disabled=true); return;}
+  const m=b.meas; let seed=b.id*9301;const Rn=()=>{seed=(seed*9301+49297)%233280;return seed/233280};
+  const k=Math.min(520/m.W,230/m.H),w=m.W*k,h=m.H*k,x0=(sc.width-w)/2-10,y0=38+(sc.height-60-h)/2;
+  sx.save();
+  sx.beginPath();
+  if(m.chip){const c=Math.min(30,w*.12);sx.moveTo(x0,y0);sx.lineTo(x0+w-c,y0);sx.lineTo(x0+w-c*.4,y0+c*.5);sx.lineTo(x0+w,y0+c);sx.lineTo(x0+w,y0+h);sx.lineTo(x0,y0+h);sx.closePath();}
+  else sx.rect(x0,y0,w,h);
+  sx.fillStyle='#d9b27c';sx.fill();sx.save();sx.clip();
+  for(let i=0;i<12;i++){sx.strokeStyle=`rgba(150,105,60,${0.15+Rn()*0.3})`;sx.lineWidth=1.5+Rn()*2.5;sx.beginPath();const y=y0+Rn()*h;sx.moveTo(x0,y);sx.bezierCurveTo(x0+w*.3,y+Rn()*16-8,x0+w*.7,y+Rn()*16-8,x0+w,y+Rn()*10-5);sx.stroke()}
+  sx.restore();
+  // 封邊
+  sx.lineWidth=6;sx.strokeStyle='#f6efe2';
+  const sides=m.edge==='四邊'?['t','r','b','l']:m.edge==='前緣'?['b']:[];
+  for(const sd of sides){sx.beginPath();if(sd==='t'){sx.moveTo(x0,y0+3);sx.lineTo(x0+w-(m.chip?Math.min(30,w*.12):0),y0+3)}if(sd==='b'){sx.moveTo(x0,y0+h-3);sx.lineTo(x0+w,y0+h-3)}if(sd==='l'){sx.moveTo(x0+3,y0);sx.lineTo(x0+3,y0+h)}if(sd==='r'){sx.moveTo(x0+w-3,y0+(m.chip?Math.min(30,w*.12):0));sx.lineTo(x0+w-3,y0+h)}sx.stroke()}
+  if(m.edgeBroken){sx.fillStyle='#7a5530';sx.beginPath();const bx=x0+w*.35;sx.moveTo(bx,y0+h);for(let i=0;i<=8;i++)sx.lineTo(bx+i*10,y0+h-6-(i%2)*4);sx.lineTo(bx+80,y0+h);sx.fill();
+    sx.strokeStyle='#ef5b4a';sx.lineWidth=2;sx.setLineDash([5,4]);sx.strokeRect(bx-6,y0+h-18,92,24);sx.setLineDash([])}
+  if(m.chip){sx.strokeStyle='#ef5b4a';sx.lineWidth=2;sx.setLineDash([5,4]);sx.beginPath();sx.arc(x0+w-12,y0+12,26,0,7);sx.stroke();sx.setLineDash([])}
+  // 孔位
+  const n=m.holes,top=Math.ceil(n/2);
+  for(let i=0;i<n;i++){const row=i<top?0:1,cnt=row?n-top:top,j=row?i-top:i;const hx=x0+w*(j+1)/(cnt+1),hy=row?y0+h-20:y0+20;sx.beginPath();sx.arc(hx,hy,6,0,7);sx.fillStyle='#3a2414';sx.fill()}
+  // QR 標籤
+  const qs=Math.min(70,h*.4),qx=x0+w-qs-16,qy=y0+h/2-qs/2;
+  sx.fillStyle='#f5f3ee';sx.fillRect(qx,qy,qs,qs);const cs=qs/9;
+  for(let i=0;i<8;i++)for(let j=0;j<8;j++){if(Rn()<0.5){sx.fillStyle='#111';sx.fillRect(qx+cs*.5+i*cs,qy+cs*.5+j*cs,cs*.9,cs*.9)}}
+  if(!b.qrOK){sx.fillStyle='rgba(120,90,50,.88)';sx.beginPath();sx.ellipse(qx+qs*.5,qy+qs*.45,qs*.42,qs*.28,0.6,0,7);sx.fill();
+    sx.strokeStyle='#ef5b4a';sx.lineWidth=2;sx.setLineDash([6,4]);sx.strokeRect(qx-4,qy-4,qs+8,qs+8);sx.setLineDash([])}
+  else{sx.strokeStyle='#3ccf91';sx.lineWidth=2;sx.strokeRect(qx-4,qy-4,qs+8,qs+8)}
+  // 尺寸標註
+  sx.strokeStyle='#5aa7ff';sx.fillStyle='#5aa7ff';sx.lineWidth=1.2;sx.font='700 13px "JetBrains Mono",monospace';
+  sx.beginPath();sx.moveTo(x0,y0+h+14);sx.lineTo(x0+w,y0+h+14);sx.moveTo(x0+w+14,y0);sx.lineTo(x0+w+14,y0+h);sx.stroke();
+  sx.textAlign='center';sx.fillText(m.Wm.toFixed(1),x0+w/2,y0+h+28);
+  sx.save();sx.translate(x0+w+28,y0+h/2);sx.rotate(-Math.PI/2);sx.fillText(m.Hm.toFixed(1),0,0);sx.restore();
+  sx.restore();
+  sx.fillStyle='rgba(0,0,0,.55)';sx.fillRect(0,0,sc.width,28);
+  sx.fillStyle='#5dcaa5';sx.font='700 13px "JetBrains Mono",monospace';sx.textAlign='left';sx.fillText(`CAM-06 HOLD  #${pad(b.id)}  ${fmtT(b.tHold)}  T=${m.T}mm`,10,19);
+  sx.fillStyle=b.qrOK?'#3ccf91':'#f2c14e';sx.textAlign='right';sx.fillText(b.decided?(b.rel?'CMD: RELEASE':'CMD: REJECT'):(b.qrOK?'QR DECODED':'QR DECODE FAILED'),sc.width-10,19);
+  if(snapKey!==key){snapKey=key;renderSnapInfo(b)}
+  $('btnRel').disabled=!!b.decided||S.selCand==null; $('btnRej').disabled=!!b.decided; $('btnRescan').disabled=!!b.decided||!!b.qrOK;
+}
+function renderSnapInfo(b){
+  const m=b.meas;
+  const cell=(ok,t)=>`<td class="mono" style="${ok?'':'color:var(--ng);font-weight:700'}">${t}</td>`;
+  const meas=`<tr style="background:#1f2a35"><td><b>實測形態</b></td><td class="mono">${m.Wm.toFixed(1)}×${m.Hm.toFixed(1)}×${m.T}</td><td class="mono">${m.holes}</td><td>${m.edge}${m.edgeBroken?' <b style="color:var(--ng)">破損</b>':''}</td><td>${m.chip?'<b style="color:var(--ng)">崩角</b>':'正常'}</td></tr>`;
+  const rows=b.cands.map((c,i)=>{const sz=Math.abs(c.W-m.W)<=1&&Math.abs(c.H-m.H)<=1&&c.T===m.T;
+    return `<tr class="cand ${S.selCand===i?'csel':''}" data-ci="${i}"><td><input type="radio" ${S.selCand===i?'checked':''} ${b.decided?'disabled':''}> <kbd>${i+1}</kbd> <span class="mono">${c.no}</span><br><small style="color:var(--mut)">${c.part}</small></td>${cell(sz,`${c.W}×${c.H}×${c.T}`)}${cell(c.holes===m.holes,c.holes)}${cell(c.edge===m.edge&&!m.edgeBroken,c.edge)}${cell(!m.chip,'無崩角')}</tr>`}).join('');
+  const head=b.qrOK?'<span style="color:var(--ok)">重拍成功，QR 已解碼：</span>':'候選訂單（同批次中外形相近、尚未完成的訂單）：';
+  $('snapInfo').innerHTML=`<table class="vt"><thead><tr><th></th><th>尺寸 mm</th><th>孔</th><th>封邊</th><th>外觀</th></tr></thead><tbody>${meas}<tr><td colspan="5" class="help" style="padding-top:8px">${head}</td></tr>${rows}</tbody></table>
+   <div class="help" style="margin-top:6px">${b.decided?'已下達指令，等待⑦手臂執行。':'選一筆與實測形態完全一致的訂單 → 放行；都對不上或有破損 → 剔除。紅字＝與實測不符。'}</div>`;
+  $('snapInfo').querySelectorAll('tr.cand').forEach(tr=>tr.onclick=()=>{if(b.decided)return;S.selCand=+tr.dataset.ci;snapKey='';});
+}
+function renderVis(){
+  const b=S.lastVis,el=$('vis');
+  if(!b){el.innerHTML='<div class="empty">尚未有板件通過檢測站</div>';return}
+  const o=b.order,m=b.meas;
+  if(b.kind==='Q'){el.innerHTML=`<div class="row"><b class="mono">#${pad(b.id)}</b><span class="badge" style="background:#4d3d12;color:var(--qr)">QR 讀不到</span></div>
+    <div class="help" style="margin-top:6px">QR 無法解碼 → 取不到訂單資料，不知道這片「應該」長什麼樣子，無法自動比對。<br>實測：<span class="mono">${m.Wm.toFixed(1)}×${m.Hm.toFixed(1)}×${m.T}</span>・孔 ${m.holes}・封邊 ${m.edge}${m.edgeBroken?'（破損）':''}${m.chip?'・崩角':''}<br>→ ④手臂送至⑥複檢暫存台，由操作員判定。</div>`;return}
+  const row=(n,a,v,ok)=>`<tr><td>${n}</td><td class="mono">${a}</td><td class="mono" style="${ok?'':'color:var(--ng);font-weight:700'}">${v}</td><td>${ok?'<span style="color:var(--ok)">✓</span>':'<span style="color:var(--ng)">×</span>'}</td></tr>`;
+  const okSz=Math.abs(o.W-m.W)<=1&&Math.abs(o.H-m.H)<=1;
+  el.innerHTML=`<div class="row"><b class="mono">#${pad(b.id)}</b><span class="mono">${o.no}</span><span>${o.part}</span><span class="spacer"></span>
+    <span class="badge" style="${b.kind==='D'?'background:#5a2018;color:#ffb3a8':'background:#163d2e;color:var(--ok)'}">${b.kind==='D'?'形態不符 → 廢料':'與訂單一致 → 主線'}</span></div>
+    <table class="vt" style="margin-top:6px"><thead><tr><th>項目</th><th>訂單應有（QR）</th><th>實測</th><th></th></tr></thead><tbody>
+    ${row('尺寸 mm',`${o.W}×${o.H}×${o.T}`,`${m.Wm.toFixed(1)}×${m.Hm.toFixed(1)}×${m.T}`,okSz)}
+    ${row('孔位數',o.holes,m.holes,o.holes===m.holes)}
+    ${row('封邊',o.edge,m.edgeBroken?m.edge+'（破損）':m.edge,!m.edgeBroken)}
+    ${row('外觀',"無崩角",m.chip?'崩角':'無崩角',!m.chip)}</tbody></table>`;
+}
+function renderQueue(){
+  const q=$('queue');
+  if(!S.holdQ.length){q.innerHTML='<div class="empty">佇列是空的，所有板件都由系統自動分流</div>';return}
+  q.innerHTML=S.holdQ.map(b=>{const w=Math.round(S.t-b.tHold);const st=b.decided?(b.rel?'<span style="color:var(--ok)">已指令放行・手臂執行中</span>':'<span style="color:var(--ng)">已指令剔除・手臂執行中</span>'):`<span style="color:var(--qr)">待操作員判定${b.qrOK?'（QR 已重拍解碼）':''}</span>`;
+    return `<div class="qi ${S.sel===b.id?'sel':''}" data-id="${b.id}"><div><div class="id mono">#${String(b.id).padStart(3,'0')}</div><div class="meta">${st}</div></div><div class="tm mono" style="color:${w>P.timeout*0.7&&!b.decided?'var(--ng)':'var(--txt)'}">${w}s</div></div>`}).join('');
+  q.querySelectorAll('.qi').forEach(el=>el.onclick=()=>{if(S.sel!==+el.dataset.id){S.sel=+el.dataset.id;S.selCand=null;}renderQueue();drawSnap()});
+}
+// ====================== 面板 ======================
+function pct(x){return (isFinite(x)?Math.round(x*100):0)+'%'}
+function kpis(){
+  const hrs=Math.max(S.t,1)/3600;
+  const thr=S.outTimes.filter(x=>x>S.t-3600).length*(3600/Math.min(3600,Math.max(S.t,1)));
+  const insp=Math.max(1,S.cnt.inspected);
+  const curStay=S.buffer.length?S.t-S.buffer[0].tBuf:0;
+  const avgDec=S.decTimes.length?S.decTimes.reduce((a,b)=>a+b,0)/S.decTimes.length:0;
+  const items=[
+    ['已處理',S.cnt.shipped+S.cnt.scrap,'片','出貨＋剔除'],
+    ['產量',thr.toFixed(1),'片/時','滾動一小時'],
+    ['自動判定率',pct((insp-S.cnt.qr)/insp),'','QR＋形態比對完成'],
+    ['QR 失敗率',pct(S.cnt.qr/insp),'','需遠端複檢'],
+    ['形態不符剔除',S.cnt.def,'片','QR 比對自動攔截'],
+    ['出料區堆料',S.buffer.length,'片',`最久停留 ${Math.round(curStay)} 秒`],
+    ['操作員判定',S.cnt.manual,'片',`正確率 ${S.cnt.manual?pct(S.cnt.right/S.cnt.manual):'—'}・平均 ${Math.round(avgDec)} 秒`],
+    ['危險區人員',0,'人','全程在圍籬外'],
+  ];
+  $('kpis').innerHTML=items.map(([l,v,u,s])=>`<div class="kpi"><div class="l">${l}</div><div class="v mono">${v}<span style="font-size:13px;margin-left:3px;color:var(--mut)">${u}</span></div><div class="s">${s}</div></div>`).join('');
+  // equipment
+  const st=(f,busy)=>S.estop?['緊急停止','#ef5b4a']:f?['故障','#ef5b4a']:!S.running?['待機','#6b6158']:busy?['運轉','#3ccf91']:['待機','#f2c14e'];
+  const rows=[['CNC 裁板機',st(false,true),1],['③ 視覺檢測站',st(S.faults.cam,true),S.cnt.inspected/Math.max(1,S.t)],['④ 分流手臂',st(S.faults.arm1,S.a1.st!=='idle'),S.a1.busy/Math.max(1,S.t)],
+    ['⑤ 主線輸送帶',st(S.faults.jam,true),1],['⑦ 複檢手臂（操作員）',st(false,S.a2.st!=='idle'),S.a2.busy/Math.max(1,S.t)],['⑨ 廢料桶',st(S.faults.bin,true),S.bin1/40]];
+  $('equip').innerHTML=rows.map(([n,[s,c],u])=>`<div class="n">${n}</div><div><span class="dot" style="background:${c}"></span>${s}</div><div class="bar" title="稼動率／使用率"><i style="width:${Math.min(100,u*100*(n.includes('視覺')?1.0:1)).toFixed(0)}%;background:${c}"></i></div>`).join('');
+  // comparison
+  $('cmp').innerHTML=`<div class="h">指標</div><div class="h">傳統（FlexSim）</div><div class="h">智慧分流（FlexSim）</div>
+   <div>產量（/時）</div><div class="big" style="color:#f09595">17.79</div><div class="big" style="color:var(--ok)">45.11 <small style="font-size:12px">×2.5</small></div>
+   <div>人工操作分類（次/時）</div><div class="big" style="color:#f09595">282.42</div><div class="big" style="color:var(--ok)">236.81 <small style="font-size:12px">−16%</small></div>
+   <div>出料區堆貨停留（秒）</div><div class="big" style="color:#f09595">≈8,800↑</div><div class="big" style="color:var(--ok)">≈0</div>
+   <div>危險區人員</div><div class="big" style="color:#f09595">1 人</div><div class="big" style="color:var(--ok)">0 人</div>`;
+  $('cmpLive').innerHTML=`本頁即時模擬（簡化參數）：產量 <b class="mono">${thr.toFixed(1)}</b> 片/時・操作員判定 <b class="mono">${(S.cnt.manual/hrs).toFixed(1)}</b> 片/時・出料區 <b class="mono">${S.buffer.length}</b> 片・危險區 <b class="mono">0</b> 人`;
+  // header
+  const ls=$('lineStatus');
+  if(S.estop){ls.className='status st-stop';ls.textContent='緊急停止'}
+  else if(haltReason()){ls.className='status st-stop';ls.textContent='異常'}
+  else if(S.running){ls.className='status st-run';ls.textContent='運轉中'}
+  else{ls.className='status st-pause';ls.textContent='暫停'}
+  $('clock').textContent=fmtT(S.t);
+  const why=haltReason(); $('banner').classList.toggle('show',!!why); $('bannerText').textContent=why;
+}
+let logDirty=true,alarmDirty=true,queueDirty=true,visDirty=true;
+function renderLog(){
+  const f=$('logFilter').value; const rows=S.log.filter(r=>!f||r.cat===f).slice(0,200);
+  const col={檢測:'#5dcaa5',複檢:'#f2c14e',出貨:'#5aa7ff',警報:'#ef5b4a',操作:'#f08a4b'};
+  $('log').innerHTML=rows.map(r=>`<tr><td class="mono">${fmtT(r.t)}</td><td><span class="dot" style="background:${col[r.cat]||'#888'}"></span>${r.cat}</td><td class="mono">${r.id}</td><td>${r.st}</td><td>${r.msg}</td></tr>`).join('');
+  $('logCount').textContent=`共 ${S.log.length} 筆`;
+}
+function renderAlarms(){
+  const el=$('alarms'); const act=S.alarms.filter(a=>!a.ack).length; $('alarmCount').textContent=act?`${act} 筆未處理`:'';
+  if(!S.alarms.length){el.innerHTML='<div class="empty">目前無警報</div>';return}
+  el.innerHTML=S.alarms.slice(0,30).map((a,i)=>`<div class="al ${a.ack?'ack':''}"><span class="t mono">${fmtT(a.t)}</span><span class="m">${a.msg}</span>${a.ack?'<span>已處理</span>':`<button data-i="${i}">排除</button>`}</div>`).join('');
+  el.querySelectorAll('button').forEach(b=>b.onclick=()=>clearAlarm(S.alarms[+b.dataset.i]));
+}
+function clearAlarm(a){
+  if(!a)return; a.ack=true;
+  if(a.key==='cam')S.faults.cam=false; if(a.key==='arm1')S.faults.arm1=false; if(a.key==='jam')S.faults.jam=false;
+  if(a.key==='bin'){S.faults.bin=false;S.bin1=0;}
+  if(a.key==='estop')S.estop=false;
+  if(a.key.startsWith('wait')||a.key==='holdfull'){alarmDirty=true;}
+  log('操作','','⑩中控室','排除：'+a.msg); alarmDirty=true;
+}
+// ====================== 圖表 ======================
+function chart(id,data,col,unit,ref){
+  const c=$(id),g=c.getContext('2d'),W=c.width,H=c.height; g.clearRect(0,0,W,H);
+  const pad={l:44,r:10,t:10,b:22}; const ys=data.map(d=>d[1]); let ymax=Math.max(10,...ys,ref?ref.v:0)*1.15;
+  g.strokeStyle='#2c2621';g.fillStyle='#a89a8b';g.font='11px "JetBrains Mono",monospace';g.textAlign='right';
+  for(let i=0;i<=4;i++){const y=pad.t+(H-pad.t-pad.b)*i/4;g.beginPath();g.moveTo(pad.l,y);g.lineTo(W-pad.r,y);g.stroke();g.fillText((ymax*(1-i/4)).toFixed(0),pad.l-6,y+4)}
+  if(ref){const y=pad.t+(H-pad.t-pad.b)*(1-ref.v/ymax);g.setLineDash([6,5]);g.strokeStyle='#f09595';g.beginPath();g.moveTo(pad.l,y);g.lineTo(W-pad.r,y);g.stroke();g.setLineDash([]);g.textAlign='left';g.fillStyle='#f09595';g.font='12px "Noto Sans TC",sans-serif';g.fillText(ref.t,pad.l+6,y-5)}
+  if(data.length<2){g.fillStyle='#a89a8b';g.textAlign='center';g.font='13px "Noto Sans TC",sans-serif';g.fillText('累積模擬資料中（每模擬 1 分鐘取樣）',W/2,H/2);return}
+  const t0=data[0][0],t1=data[data.length-1][0];
+  g.strokeStyle=col;g.lineWidth=2.5;g.beginPath();
+  data.forEach((d,i)=>{const x=pad.l+(W-pad.l-pad.r)*(d[0]-t0)/Math.max(1,t1-t0),y=pad.t+(H-pad.t-pad.b)*(1-d[1]/ymax);i?g.lineTo(x,y):g.moveTo(x,y)});g.stroke();
+  g.fillStyle='#a89a8b';g.textAlign='left';g.fillText(fmtT(t0).slice(0,5),pad.l,H-6);g.textAlign='right';g.fillText(fmtT(t1).slice(0,5),W-pad.r,H-6);
+}
+// ====================== 控制 ======================
+const SPEEDS=[1,5,20,60,180];
+$('speeds').innerHTML=SPEEDS.map(s=>`<button data-s="${s}">×${s}</button>`).join('');
+function setSpeed(s){S.speed=s;document.querySelectorAll('#speeds button').forEach(b=>b.classList.toggle('on',+b.dataset.s===s))}
+document.querySelectorAll('#speeds button').forEach(b=>b.onclick=()=>setSpeed(+b.dataset.s));
+function toggleRun(){if(S.estop)return;S.running=!S.running;$('btnRun').textContent=S.running?'❚❚ 暫停':'▶ 啟動';$('btnRun').classList.toggle('on',!S.running);log('操作','','⑩中控室',S.running?'啟動產線':'暫停產線')}
+$('btnRun').onclick=toggleRun;
+$('btnReset').onclick=()=>{const sp=S.speed;S=newState();setSpeed(sp);$('btnRun').textContent='▶ 啟動';$('btnRun').classList.add('on');log('操作','','⑩中控室','重置模擬');logDirty=alarmDirty=queueDirty=visDirty=true;snapKey=''};
+function estop(){if(S.estop)return;S.estop=true;S.running=false;$('btnRun').textContent='▶ 啟動';$('btnRun').classList.add('on');alarm('estop','緊急停止按下：全線停止，確認現場安全後排除');}
+$('btnEstop').onclick=estop;
+$('btnBannerAck').onclick=()=>{S.alarms.filter(a=>!a.ack).forEach(clearAlarm)};
+$('fCam').onclick=()=>{S.faults.cam=true;alarm('cam','③ 相機故障：視覺檢測站停止，板件停在輸送帶上')};
+$('fArm1').onclick=()=>{S.faults.arm1=true;alarm('arm1','④ 分流手臂故障：停止分流，請派員維修（需先停機）')};
+$('fJam').onclick=()=>{S.faults.jam=true;alarm('jam','⑤ 主線輸送帶卡料：請遠端確認攝影畫面後排除')};
+$('fBin').onclick=()=>{S.bin1=40;S.faults.bin=true;alarm('bin','⑨ 廢料桶已滿，分流手臂暫停送廢料')};
+$('btnRel').onclick=()=>S.sel&&S.selCand!=null&&decide(S.sel,true,S.selCand);
+$('btnRej').onclick=()=>S.sel&&decide(S.sel,false);
+$('btnRescan').onclick=()=>S.sel&&rescan(S.sel);
+$('logFilter').onchange=()=>logDirty=true;
+$('btnCsv').onclick=()=>{const rows=[['時間','類別','板件','站點','內容'],...S.log.slice().reverse().map(r=>[fmtT(r.t),r.cat,r.id,r.st,r.msg])];
+  const csv='﻿'+rows.map(r=>r.map(x=>`"${String(x).replace(/"/g,'""')}"`).join(',')).join('\n');
+  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv'}));a.download=`POB_中控台事件紀錄_${fmtT(S.t).replace(/:/g,'')}.csv`;a.click();};
+function bindSlider(id,vid,key,fmt,mul=1){const el=$(id);const f=()=>{P[key]=+el.value*mul;$(vid).textContent=fmt(+el.value)};el.oninput=()=>{f();log('操作','','⑩中控室',`調整參數：${el.parentElement.firstChild.textContent.trim()} = ${$(vid).textContent}`)};f();}
+bindSlider('pInt','vInt','interval',v=>v+' 秒');bindSlider('pQR','vQR','qr',v=>v+'%',0.01);bindSlider('pDef','vDef','def',v=>v+'%',0.01);
+bindSlider('pCart','vCart','cartCap',v=>v+' 片');bindSlider('pTo','vTo','timeout',v=>v+' 秒');
+document.addEventListener('keydown',e=>{if(e.target.tagName==='INPUT'||e.target.tagName==='SELECT')return;
+  if(e.code==='Space'){e.preventDefault();toggleRun()} else if(e.key==='a'||e.key==='A'){S.sel&&S.selCand!=null&&decide(S.sel,true,S.selCand)}
+  else if(['1','2','3'].includes(e.key)){const b=S.holdQ.find(x=>x.id===S.sel);if(b&&!b.decided&&b.cands[+e.key-1]){S.selCand=+e.key-1;snapKey=''}} else if(e.key==='r'||e.key==='R'){S.sel&&decide(S.sel,false)}
+  else if(e.key==='s'||e.key==='S'){S.sel&&rescan(S.sel)} else if(e.key==='e'||e.key==='E'){estop()}});
+// ====================== 主迴圈 ======================
+let last=performance.now(),uiT=0;
+function loop(now){
+  const real=Math.min(0.1,(now-last)/1000);last=now;perfT+=real;
+  if(S.running&&!S.estop&&!(S.faults.cam&&false)){
+    let simdt=real*S.speed; const h=0.05;
+    while(simdt>0){const d=Math.min(h,simdt);if(!S.estop)step(d);simdt-=d;}
+  }
+  drawMap();
+  uiT+=real;
+  if(uiT>0.25){uiT=0;kpis();renderLegend();drawSnap();renderQueue();
+    chart('chThr',S.thrHist,'#3ccf91','片/時');
+    chart('chStay',S.stayHist,'#f2c14e','秒');
+    if(visDirty){renderVis();visDirty=false} if(logDirty){renderLog();logDirty=false} if(alarmDirty){renderAlarms();alarmDirty=false}}
+  requestAnimationFrame(loop);
+}
+setSpeed(5);
+log('操作','','⑩中控室','中控台啟動，等待開始');
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>
